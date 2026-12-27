@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+inheritance: true
+
+reviews:
+  disable_cache: true
+  high_level_summary: false
+  review_status: false
+  changed_files_summary: false
+  suggested_reviewers: false
+  estimate_code_review_effort: false
+  in_progress_fortune: false
+  poem: false
+  path_instructions:
+    - path: '**/*'
+      instructions: >-
+        Keep feedback concise and focus on material correctness, security, and
+        regression risks, especially data loss, repository integrity, and CLI
+        behavior. Report material non-blocking findings as warnings. Skip style,
+        formatting, and repeated findings.
+  auto_review:
+    auto_incremental_review: false
+  finishing_touches:
+    unit_tests:
+      enabled: false
+  pre_merge_checks:
+    title:
+      mode: 'off'
+    description:
+      mode: 'off'
+    issue_assessment:
+      mode: 'off'
+    custom_checks:
+      - name: New Logic Test Adequacy
+        mode: warning
+        instructions: Review the PR for new or modified source code that lacks corresponding test coverage. Flag new functions, methods, and classes that have no unit tests—especially pure functions where testing is straightforward. Flag bug fixes without a regression test that fails without the fix. Flag new error-throwing paths that have no test asserting the error is raised correctly. Flag test factories or fixtures that were not updated when the corresponding entity gained new required fields. Do not flag trivial changes (renaming, formatting, comments), generated code, or refactors fully covered by existing tests. Pass when new logic has proportionate test coverage across happy paths, error paths, and edge cases.
+chat:
+  art: false
