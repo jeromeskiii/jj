@@ -41,6 +41,7 @@ use crate::dsl_util::ExpressionFolder;
 use crate::dsl_util::FoldableExpression;
 use crate::dsl_util::FunctionCallParser;
 use crate::dsl_util::InvalidArguments;
+use crate::dsl_util::MAX_TREE_DEPTH;
 use crate::dsl_util::StringLiteralParser;
 
 mod private {
@@ -51,8 +52,6 @@ mod private {
     #[grammar = "fileset.pest"]
     pub struct FilesetParser;
 }
-
-const MAX_TREE_DEPTH: usize = 256;
 
 const STRING_LITERAL_PARSER: StringLiteralParser<Rule> = StringLiteralParser {
     content_rule: Rule::string_content,
@@ -225,6 +224,10 @@ impl AliasExpandError for FilesetParseError {
 
     fn recursive_expansion(id: AliasId<'_>, span: pest::Span<'_>) -> Self {
         Self::new(FilesetParseErrorKind::RecursiveAlias(id.to_string()), span)
+    }
+
+    fn nesting_limit_exceeded(span: pest::Span<'_>) -> Self {
+        Self::expression("Expression nesting limit exceeded", span)
     }
 
     fn within_alias_expansion(self, id: AliasId<'_>, span: pest::Span<'_>) -> Self {

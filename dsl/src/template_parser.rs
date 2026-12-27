@@ -46,6 +46,7 @@ use crate::dsl_util::ExpressionFolder;
 use crate::dsl_util::FoldableExpression;
 use crate::dsl_util::FunctionCallParser;
 use crate::dsl_util::InvalidArguments;
+use crate::dsl_util::MAX_TREE_DEPTH;
 use crate::dsl_util::StringLiteralParser;
 use crate::dsl_util::collect_similar;
 
@@ -57,8 +58,6 @@ mod private {
     #[grammar = "template.pest"]
     pub struct TemplateParser;
 }
-
-const MAX_TREE_DEPTH: usize = 256;
 
 const STRING_LITERAL_PARSER: StringLiteralParser<Rule> = StringLiteralParser {
     content_rule: Rule::string_content,
@@ -353,6 +352,10 @@ impl AliasExpandError for TemplateParseError {
 
     fn recursive_expansion(id: AliasId<'_>, span: pest::Span<'_>) -> Self {
         Self::with_span(TemplateParseErrorKind::RecursiveAlias(id.to_string()), span)
+    }
+
+    fn nesting_limit_exceeded(span: pest::Span<'_>) -> Self {
+        Self::expression("Expression nesting limit exceeded", span)
     }
 
     fn within_alias_expansion(self, id: AliasId<'_>, span: pest::Span<'_>) -> Self {
@@ -1916,6 +1919,33 @@ mod tests {
                 .kind,
             TemplateParseErrorKind::InAliasExpansion("P:x".to_owned())
         );
+    }
+
+    #[test]
+    fn test_expand_alias_nesting_limit() {
+        fn innermost_kind(err: &TemplateParseError) -> &TemplateParseErrorKind {
+            let mut err = err;
+            while let Some(origin) = err.origin() {
+                err = origin;
+            }
+            &err.kind
+        }
+
+        // Each alias body is within the limit, but substituting it makes the
+        // tree deeper than the limit.
+        let deep_body = format!("{}x", "!".repeat(MAX_TREE_DEPTH / 2));
+        let aliases_map = with_aliases([("F(x)", deep_body.as_str())]);
+        assert!(aliases_map.parse("F(true)").is_ok());
+        let err = aliases_map.parse("F(F(true))").unwrap_err();
+        assert_eq!(
+            err.kind,
+            TemplateParseErrorKind::InAliasExpansion("F(x)".to_owned())
+        );
+        assert_matches!(innermost_kind(&err), TemplateParseErrorKind::Expression(_));
+        // Should never crash
+        let template = format!("{}true{}", "F(".repeat(50), ")".repeat(50));
+        let err = aliases_map.parse(&template).unwrap_err();
+        assert_matches!(innermost_kind(&err), TemplateParseErrorKind::Expression(_));
     }
 
     #[test]

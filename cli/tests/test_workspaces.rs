@@ -47,6 +47,31 @@ fn test_workspaces_invalid_name() {
     ");
 }
 
+#[test]
+fn test_workspaces_add_dot_dot() {
+    let test_env = TestEnvironment::default();
+    test_env.run_jj_in(".", ["git", "init", "repo"]).success();
+    let main_dir = test_env.work_dir("repo");
+
+    let output = main_dir.run_jj(["workspace", "add", ".."]);
+    insta::assert_snapshot!(output, @"
+    ------- stderr -------
+    Error: Cannot determine workspace name from destination path
+    Hint: Use `--name` to specify a workspace name.
+    [EOF]
+    [exit status: 1]
+    ");
+
+    let output = main_dir.run_jj(["workspace", "add", "/"]);
+    insta::assert_snapshot!(output, @"
+    ------- stderr -------
+    Error: Cannot determine workspace name from destination path
+    Hint: Use `--name` to specify a workspace name.
+    [EOF]
+    [exit status: 1]
+    ");
+}
+
 /// Test adding a second and a third workspace
 #[test]
 fn test_workspaces_add_second_and_third_workspace() {
